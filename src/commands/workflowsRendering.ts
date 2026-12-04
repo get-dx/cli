@@ -1,6 +1,11 @@
 import { renderRichText } from "../renderers.js";
 import * as ui from "../ui.js";
-import type { WorkflowSummary, WorkflowParameter } from "./workflows.js";
+import type {
+  WorkflowApprover,
+  WorkflowParameter,
+  WorkflowRunner,
+  WorkflowSummary,
+} from "./workflows.js";
 
 const WORKFLOW_SCOPE_LABELS: Record<string, string> = {
   GLOBAL: "Global",
@@ -66,12 +71,29 @@ export function renderWorkflowCreated(workflow: WorkflowSummary): void {
   ]);
 }
 
+export function renderWorkflowUpdated(workflow: WorkflowSummary): void {
+  renderRichText([
+    ui.p(
+      `${ui.success(ui.GLYPHS.CHECK)} Workflow updated: ${ui.code(workflow.identifier)}`,
+    ),
+    ...workflowContent(workflow),
+  ]);
+}
+
 function workflowContent(workflow: WorkflowSummary): ui.Block[] {
   const blocks: ui.Block[] = [
     ui.h2(`${workflow.name} (${ui.code(workflow.identifier)})`),
     ui.h3("Core attributes"),
     ...coreContent(workflow),
   ];
+
+  if (workflow.trigger_type === "APPROVAL") {
+    blocks.push(ui.h3("Approvers"));
+    blocks.push(...approversContent(workflow.approvers));
+  } else if (workflow.trigger_type === "RUNNERS") {
+    blocks.push(ui.h3("Runners"));
+    blocks.push(...runnersContent(workflow.runners));
+  }
 
   if (workflow.scope === "ENTITY") {
     blocks.push(ui.h3("Entity filter"));
@@ -113,6 +135,39 @@ function coreContent(workflow: WorkflowSummary): ui.Block[] {
   );
 
   return blocks;
+}
+
+function approversContent(approvers: WorkflowApprover[]): ui.Block[] {
+  if (approvers.length === 0) {
+    return [ui.p(ui.dim("(No approvers)"))];
+  }
+
+  return [
+    ui.ul(
+      approvers.map((approver) =>
+        ui.li([
+          ui.p(`${approver.name} ${ui.dim(`(user ${approver.id})`)}`, false),
+        ]),
+      ),
+    ),
+  ];
+}
+
+function runnersContent(runners: WorkflowRunner[]): ui.Block[] {
+  if (runners.length === 0) {
+    return [ui.p(ui.dim("(No runners)"))];
+  }
+
+  return [
+    ui.ul(runners.map((runner) => ui.li([ui.p(runnerLabel(runner), false)]))),
+  ];
+}
+
+function runnerLabel(runner: WorkflowRunner): string {
+  if ("squad_id" in runner) {
+    return `${runner.squad.name} ${ui.dim(`(team ${runner.squad_id})`)}`;
+  }
+  return `${runner.user.name} ${ui.dim(`(user ${runner.user_id})`)}`;
 }
 
 function entityFilterContent(workflow: WorkflowSummary): ui.Block[] {

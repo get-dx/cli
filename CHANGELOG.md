@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- `dx workflows delete`: Delete a Self-service workflow by identifier.
+- `dx workflows update`: Update a Self-service workflow from a YAML or JSON file or stdin, changing only the fields provided.
+
+### Updated
+
+- `dx workflows create/list`: Show approvers and runners in workflow output.
+
 ## 0.14.0 - 2026-11-23
 
 ### Added

@@ -300,6 +300,123 @@ describe("workflows commands", () => {
     });
   });
 
+  describe("delete", () => {
+    function stubDeleteFetch() {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue("token-123");
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            new Response(JSON.stringify({ ok: true }), { status: 200 }),
+          ),
+      );
+    }
+
+    it("posts the identifier to the API", async () => {
+      stubDeleteFetch();
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "delete",
+        "provision-single-tenant-instance",
+      ]);
+
+      expect(fetch).toHaveBeenCalledWith(
+        "https://api.example.com/workflows.delete",
+        expect.objectContaining({ method: "POST" }),
+      );
+      const init = vi.mocked(fetch).mock.calls[0][1] as { body: string };
+      expect(JSON.parse(init.body)).toEqual({
+        identifier: "provision-single-tenant-instance",
+      });
+      const out = stdoutWrites.join("");
+      expect(out).toContain("provision-single-tenant-instance");
+      expect(out).toContain("deleted");
+    });
+
+    it("prints the API response with --json", async () => {
+      stubDeleteFetch();
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "--json",
+        "workflows",
+        "delete",
+        "provision-single-tenant-instance",
+      ]);
+
+      expect(JSON.parse(stdoutWrites.join(""))).toEqual({ ok: true });
+    });
+
+    it("errors when the identifier is missing", async () => {
+      stubDeleteFetch();
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run(["node", "dx", "workflows", "delete"]);
+
+      expect(stderrWrites.join("")).toContain("identifier");
+      expect(exitSpy).toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("errors when not authenticated", async () => {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue(undefined);
+      vi.stubGlobal("fetch", vi.fn());
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "delete",
+        "provision-single-tenant-instance",
+      ]);
+
+      expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.RETRY_RECOMMENDED);
+      expect(stderrWrites.join("")).toMatch(/not authenticated|token/i);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("surfaces workflow_not_found from the API", async () => {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue("token-123");
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            new Response(
+              JSON.stringify({ ok: false, error: "workflow_not_found" }),
+              { status: 404 },
+            ),
+          ),
+      );
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run(["node", "dx", "workflows", "delete", "does-not-exist"]);
+
+      expect(stderrWrites.join("")).toContain("workflow_not_found");
+      expect(exitSpy).toHaveBeenCalled();
+    });
+  });
+
   describe("init", () => {
     it("writes a blank template that parses as a workflow payload", async () => {
       process.env.DX_API_BASE_URL = "https://api.example.com";
@@ -366,6 +483,8 @@ describe("workflows commands", () => {
           entity_filter_type_identifiers: ["service"],
           execution_type: "EVENT_DRIVEN",
           trigger_type: "ANY",
+          approvers: [],
+          runners: [],
           parameters: [
             {
               identifier: "app_name",
@@ -408,6 +527,77 @@ describe("workflows commands", () => {
       expect(out).toContain("Catalog entity");
       expect(out).toContain("Event-driven");
       expect(out).toContain("All users");
+    });
+
+    function stubListFetch(overrides: Record<string, unknown>) {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue("token-123");
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              ok: true,
+              workflows: [{ ...listResponse.workflows[0], ...overrides }],
+            }),
+            { status: 200 },
+          ),
+        ),
+      );
+    }
+
+    it("shows approvers for APPROVAL workflows", async () => {
+      stubListFetch({
+        trigger_type: "APPROVAL",
+        approvers: [{ id: 123, name: "Jane Doe" }],
+        runners: [],
+      });
+
+      const { run } = await import("../cli.js");
+      await run(["node", "dx", "workflows", "list"]);
+
+      const out = stdoutWrites.join("");
+      expect(out).toContain("Approvers");
+      expect(out).toContain("Jane Doe");
+      expect(out).toContain("user 123");
+      expect(out).not.toContain("Runners");
+    });
+
+    it("shows user and team runners for RUNNERS workflows", async () => {
+      stubListFetch({
+        trigger_type: "RUNNERS",
+        approvers: [],
+        runners: [
+          { user_id: 123, user: { id: 123, name: "Jane Doe" } },
+          {
+            squad_id: 456,
+            squad_linkage_id: 789,
+            squad: { id: 456, name: "Platform" },
+          },
+        ],
+      });
+
+      const { run } = await import("../cli.js");
+      await run(["node", "dx", "workflows", "list"]);
+
+      const out = stdoutWrites.join("");
+      expect(out).toContain("Runners");
+      expect(out).toContain("Jane Doe");
+      expect(out).toContain("user 123");
+      expect(out).toContain("Platform");
+      expect(out).toContain("team 456");
+      expect(out).not.toContain("Approvers");
+    });
+
+    it("omits approvers and runners sections for other trigger types", async () => {
+      stubListFetch({ trigger_type: "ANY", approvers: [], runners: [] });
+
+      const { run } = await import("../cli.js");
+      await run(["node", "dx", "workflows", "list"]);
+
+      const out = stdoutWrites.join("");
+      expect(out).not.toContain("Approvers");
+      expect(out).not.toContain("Runners");
     });
 
     it("prints the API response with --json", async () => {
@@ -493,6 +683,274 @@ describe("workflows commands", () => {
         "--scope must be one of: GLOBAL, ENTITY",
       );
       expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.ARGUMENT_ERROR);
+    });
+  });
+
+  describe("update", () => {
+    const updateResponse = {
+      ok: true as const,
+      workflow: {
+        identifier: "provision-single-tenant-instance",
+        name: "Provision Single-tenant Instance (approval required)",
+        description: null,
+        icon: "globe",
+        color: "#38bdf8",
+        scope: "ENTITY",
+        entity_filter_type: "ENTITY_TYPES",
+        entity_filter_sql: null,
+        entity_filter_type_identifiers: ["service"],
+        execution_type: "EVENT_DRIVEN",
+        timeout: "ONE_DAY",
+        trigger_type: "APPROVAL",
+        approvers: [{ id: 123, name: "Jane Doe" }],
+        runners: [],
+        parameters: [],
+      },
+    };
+
+    const changesYaml = [
+      "name: Provision Single-tenant Instance (approval required)",
+      "trigger_type: APPROVAL",
+      'approver_user_ids: ["123"]',
+      "",
+    ].join("\n");
+
+    function stubUpdateFetch() {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue("token-123");
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            new Response(JSON.stringify(updateResponse), { status: 200 }),
+          ),
+      );
+    }
+
+    function postedBody(): Record<string, unknown> {
+      const init = vi.mocked(fetch).mock.calls[0][1] as { body: string };
+      return JSON.parse(init.body) as Record<string, unknown>;
+    }
+
+    function stubStdin(content: string) {
+      const mockStdin = new EventEmitter();
+      vi.spyOn(process, "stdin", "get").mockReturnValue(
+        mockStdin as unknown as typeof process.stdin,
+      );
+      setImmediate(() => {
+        mockStdin.emit("data", Buffer.from(content));
+        mockStdin.emit("end");
+      });
+    }
+
+    it("--from-file posts only the file's fields plus workflow_identifier", async () => {
+      stubUpdateFetch();
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dx-workflows-"));
+      const file = path.join(dir, "changes.yaml");
+      fs.writeFileSync(file, changesYaml);
+
+      try {
+        const { run } = await import("../cli.js");
+        await run([
+          "node",
+          "dx",
+          "workflows",
+          "update",
+          "provision-single-tenant-instance",
+          "--from-file",
+          file,
+        ]);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+
+      expect(fetch).toHaveBeenCalledWith(
+        "https://api.example.com/workflows.update",
+        expect.objectContaining({ method: "POST" }),
+      );
+      expect(postedBody()).toEqual({
+        workflow_identifier: "provision-single-tenant-instance",
+        name: "Provision Single-tenant Instance (approval required)",
+        trigger_type: "APPROVAL",
+        approver_user_ids: ["123"],
+      });
+      const out = stdoutWrites.join("");
+      expect(out).toContain("Workflow updated");
+      expect(out).toContain("provision-single-tenant-instance");
+    });
+
+    it("--from-stdin sends a new identifier alongside workflow_identifier", async () => {
+      stubUpdateFetch();
+      const { run } = await import("../cli.js");
+      stubStdin(
+        JSON.stringify({
+          identifier: "provision-instance",
+          workflow_identifier: "some-other-workflow",
+          description: null,
+        }),
+      );
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+        "--from-stdin",
+      ]);
+
+      expect(postedBody()).toEqual({
+        workflow_identifier: "provision-single-tenant-instance",
+        identifier: "provision-instance",
+        description: null,
+      });
+    });
+
+    it("prints the API response with --json", async () => {
+      stubUpdateFetch();
+      const { run } = await import("../cli.js");
+      stubStdin("name: New name\n");
+
+      await run([
+        "node",
+        "dx",
+        "--json",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+        "--from-stdin",
+      ]);
+
+      expect(JSON.parse(stdoutWrites.join(""))).toEqual(updateResponse);
+    });
+
+    it("requires one of --from-file or --from-stdin", async () => {
+      stubUpdateFetch();
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+      ]);
+
+      expect(stderrWrites.join("")).toContain(
+        "One of --from-file or --from-stdin is required",
+      );
+      expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.ARGUMENT_ERROR);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("rejects --from-file together with --from-stdin", async () => {
+      stubUpdateFetch();
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+        "--from-file",
+        "changes.yaml",
+        "--from-stdin",
+      ]);
+
+      expect(stderrWrites.join("")).toContain(
+        "--from-file and --from-stdin are mutually exclusive",
+      );
+      expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.ARGUMENT_ERROR);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("errors when the content is not an object", async () => {
+      stubUpdateFetch();
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+      stubStdin("- just\n- a list\n");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+        "--from-stdin",
+      ]);
+
+      expect(stderrWrites.join("")).toContain(
+        "Content must be a YAML or JSON object",
+      );
+      expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.ARGUMENT_ERROR);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("errors when not authenticated", async () => {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue(undefined);
+      vi.stubGlobal("fetch", vi.fn());
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "provision-single-tenant-instance",
+        "--from-file",
+        "changes.yaml",
+      ]);
+
+      expect(exitSpy).toHaveBeenCalledWith(EXIT_CODES.RETRY_RECOMMENDED);
+      expect(stderrWrites.join("")).toMatch(/not authenticated|token/i);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("surfaces workflow_not_found from the API", async () => {
+      process.env.DX_API_BASE_URL = "https://api.example.com";
+      getToken.mockReturnValue("token-123");
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            new Response(
+              JSON.stringify({ ok: false, error: "workflow_not_found" }),
+              { status: 404 },
+            ),
+          ),
+      );
+      const exitSpy = vi
+        .spyOn(process, "exit")
+        .mockImplementation(() => undefined as never);
+      const { run } = await import("../cli.js");
+      stubStdin("name: New name\n");
+
+      await run([
+        "node",
+        "dx",
+        "workflows",
+        "update",
+        "does-not-exist",
+        "--from-stdin",
+      ]);
+
+      expect(stderrWrites.join("")).toContain("workflow_not_found");
+      expect(exitSpy).toHaveBeenCalled();
     });
   });
 });
