@@ -22,7 +22,7 @@ import {
 } from "../../utils/yaml.js";
 
 const CREATE_NOTE_TEXT = [
-  "Variables must have a unique 'name' field. Names for built-in variables ($service_ids, $team_ids, $tag_ids, $user_ids, $repo_ids, $start_date, $end_date) cannot be used.",
+  "Variables must have a unique 'name' field. Names for built-in variables ($service_ids, $team_ids, $tag_ids, $user_ids, $group_ids, $repo_ids, $start_date, $end_date) cannot be used.",
 ];
 
 const UPDATE_NOTE_TEXT = [

@@ -24,7 +24,7 @@ import {
 
 const VARIABLES_NOTE_TEXT = [
   "Variables can be enabled or disabled for a given report via the report's `variables` property. Once enabled, any tile's SQL can reference the variable using the `$variable_name` syntax.",
-  "Built-in variables — $service_ids, $team_ids, $tag_ids, $user_ids, $repo_ids, $start_date, $end_date — filter by service, team, attribute, user, repo, and date range, respectively.",
+  "Built-in variables — $service_ids, $team_ids, $tag_ids, $user_ids, $group_ids, $repo_ids, $start_date, $end_date — filter by service, team, attribute, user, group, repo, and date range, respectively.",
   "Custom variables are account-defined, and can be created and updated via the `dx studio variables` commands.",
 ];
 
