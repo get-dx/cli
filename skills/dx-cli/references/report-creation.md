@@ -274,6 +274,7 @@ If a variable should only be controlled on each tile, the `show_in_header` field
 - `$team_ids` — filter by team assignments
 - `$tag_ids` — filter by attributes
 - `$user_ids` — filter by individual users
+- `$group_ids` — filter by groups
 - `$repo_ids` — filter by specific repositories
 - `$start_date` and `$end_date` — filter by date range
 
