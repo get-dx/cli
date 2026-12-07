@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Updated
 
+- `dx studio reports` / `dx studio variables`: Document `$group_ids` alongside the other built-in Data Studio variables.
 - `dx workflows create/list`: Show approvers and runners in workflow output.
 
 ## 0.14.0 - 2026-11-23
