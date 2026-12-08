@@ -96,8 +96,8 @@ describe("users list", () => {
     expect(out).toContain("NTEyMDUw");
     expect(out).toContain("jane@example.com");
     expect(out).toContain("jane.smith@example.org");
-    expect(out).toContain("Level: Senior Engineer");
-    expect(out).toContain("Admin");
+    expect(out).toContain("- Level: Senior Engineer");
+    expect(out).toContain("- Admin");
     expect(out).toContain("of 125 users");
     expect(out).toContain("Next page: 2");
     expect(out).not.toContain("Deleted");

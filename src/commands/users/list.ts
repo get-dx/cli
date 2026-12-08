@@ -139,22 +139,33 @@ function renderUsers(response: ListUsersResponse): void {
             "Exclude from snapshots",
             user.exclude_from_snapshots.toString(),
           ),
-          ui.dli(
-            "Attributes",
-            formatList(
-              user.attributes.map(({ name, value }) => `${name}: ${value}`),
-            ),
-          ),
-          ui.dli("Roles", formatList(user.roles.map(({ name }) => name))),
           ui.dli("Created", user.created_at),
           ...(user.deleted_at ? [ui.dli("Deleted", user.deleted_at)] : []),
         ],
         { termWidth: 28 },
       ),
     );
+
+    blocks.push(
+      ...listSection(
+        "Attributes",
+        user.attributes.map(({ name, value }) => `${ui.bold(name)}: ${value}`),
+      ),
+      ...listSection(
+        "Roles",
+        user.roles.map(({ name }) => name),
+      ),
+    );
   }
 
   renderRichText(blocks);
+}
+
+function listSection(label: string, items: string[]): ui.Block[] {
+  if (items.length === 0) {
+    return [ui.p(`${label}: ${ui.dim("(None)")}`)];
+  }
+  return [ui.p(`${label}:`), ui.ul(items.map((item) => ui.li(item)))];
 }
 
 function formatText(value: string | null | undefined): string {
