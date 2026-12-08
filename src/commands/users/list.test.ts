@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EXIT_CODES } from "../../errors.js";
+
 const setToken = vi.fn();
 const deleteToken = vi.fn();
 const getToken = vi.fn();
@@ -138,5 +140,20 @@ describe("users list", () => {
       "https://api.example.com/users.list?page=2&page_size=10",
       expect.objectContaining({ method: "GET" }),
     );
+  });
+
+  it("rejects a page that is not a positive integer", async () => {
+    process.env.DX_API_BASE_URL = "https://api.example.com";
+    getToken.mockReturnValue("token-123");
+    stubFetch();
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+
+    const { run } = await import("../../cli.js");
+    await run(["node", "dx", "users", "list", "--page", "0"]);
+
+    expect(exit).toHaveBeenCalledWith(EXIT_CODES.ARGUMENT_ERROR);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
