@@ -448,8 +448,6 @@ type SnapshotScoreBenchmark = {
   year: number;
 };
 
-// A driver or workflow asked in the same snapshot. Driver and workflow IDs are
-// encoded per type, so resolve an ID only against its own type's results.
 type SnapshotRelatedItem = {
   id: string;
   name: string;
