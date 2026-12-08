@@ -229,6 +229,7 @@ describe("snapshots command", () => {
             p_90: 5,
             year: 2024,
           },
+          related_drivers: [],
         },
         // (5 * 42 + 10 * 17) / 59, rounded to 4 places
         score: 6.4407,
@@ -249,6 +250,7 @@ describe("snapshots command", () => {
           unit: "hours",
           lower_is_better: true,
           benchmark: null,
+          related_drivers: [{ id: "drv-review", name: "Code review" }],
         },
         // (0.5 * 30 + 2.5 * 29) / 59, rounded to 4 places
         score: 1.4831,
@@ -352,6 +354,10 @@ describe("snapshots command", () => {
           prompt: "How often can you focus?",
           target_role: "dev",
           benchmark: deepWorkBenchmark,
+          related_workflows: [
+            { id: "wf-meetings", name: "Meeting load" },
+            { id: "wf-interruptions", name: "Interruption frequency" },
+          ],
         },
         // 5-point scale: 100 * (10 + 6) / 30 non-N/A answers
         score: 53,
@@ -373,6 +379,7 @@ describe("snapshots command", () => {
           prompt: "How is code review?",
           target_role: "dev",
           benchmark: null,
+          related_workflows: [{ id: "wf-review", name: "Review wait time" }],
         },
         // 3-point scale: 100 * 20 / 34 non-N/A answers
         score: 59,
@@ -392,6 +399,7 @@ describe("snapshots command", () => {
           prompt: "How is documentation?",
           target_role: "nondev",
           benchmark: null,
+          related_workflows: [{ id: "wf-docs", name: "Docs search time" }],
         },
         score: null,
         distribution: null,
@@ -1130,9 +1138,11 @@ describe("snapshots command", () => {
     expect(build).toContain("Industry (2024) p50=12, p75=8, p90=5");
     expect(build).toContain("| Under 5 minutes | 5     | 42    |");
     expect(build).toContain("| 5-15 minutes    | 10    | 17    |");
-    expect(build).toContain("Lower is better: Yes");
+    expect(build).toMatch(/Lower is better:\s+Yes/);
+    expect(build).toMatch(/Related drivers:\s+\(None\)/);
     expect(review).toMatch(/Score:\s+1\.4831/);
     expect(review).toContain("| Under 1 hour | 0.5   | 30    |");
+    expect(review).toMatch(/Related drivers:\s+Code review/);
     expect(stdoutWrites.join("")).not.toContain("Hidden");
     expect(stdoutWrites.join("")).not.toContain("https://app.example.com");
   });
@@ -1170,6 +1180,7 @@ describe("snapshots command", () => {
     );
     expect(output).not.toContain("wf-build");
     expect(output).not.toContain("Distribution");
+    expect(output).not.toContain("Related drivers");
   });
 
   it("passes workflow scores filter options to the API", async () => {
@@ -1361,14 +1372,52 @@ describe("snapshots command", () => {
     expect(fivePoint).toContain("| Always             | 6     |");
     expect(fivePoint).toContain("| I don't know / N/A | 1     |");
     expect(fivePoint).not.toContain("So-so");
+    expect(fivePoint).toMatch(
+      /Related workflows:\s+Meeting load, Interruption frequency/,
+    );
     expect(threePoint).toMatch(/Score:\s+59/);
+    expect(threePoint).toMatch(/Related workflows:\s+Review wait time/);
     expect(threePoint).toContain("| Bad                | 4     |");
     expect(threePoint).toContain("| So-so              | 10    |");
     expect(threePoint).toContain("| Good               | 20    |");
     expect(threePoint).not.toContain("Never");
     expect(hidden).toContain("Hidden: too few responses");
     expect(hidden).not.toContain("drv-docs");
+    expect(hidden).not.toContain("Docs search time");
   });
+
+  it.each([
+    ["driverScores", driverScoresResponse, "Related workflows"],
+    ["workflowScores", workflowScoresWithResultsResponse, "Related drivers"],
+  ] as const)(
+    "renders %s from an API that predates related items",
+    async (commandName, response, term) => {
+      stubScoresFetch(
+        JSON.parse(
+          JSON.stringify(response, (key, value) =>
+            key === "related_workflows" || key === "related_drivers"
+              ? undefined
+              : value,
+          ),
+        ),
+      );
+
+      const { run } = await import("../cli.js");
+      await run([
+        "node",
+        "dx",
+        "snapshots",
+        commandName,
+        "list",
+        "--id",
+        "MjUyNbaY",
+      ]);
+
+      const output = stdoutWrites.join("");
+      expect(output).toMatch(/Score:\s+\d/);
+      expect(output).not.toContain(term);
+    },
+  );
 
   it("lists snapshot impact scores in human-readable output", async () => {
     stubScoresFetch(impactScoresResponse);
@@ -1395,7 +1444,7 @@ describe("snapshots command", () => {
     expect(visible).toMatch(/Score:\s+50\n/);
     expect(visible).toMatch(/Target role:\s+all/);
     expect(visible).toMatch(/Scoring method:\s+Percent favorable/);
-    expect(visible).toContain("Lower is better: No");
+    expect(visible).toMatch(/Lower is better:\s+No/);
     expect(visible).toContain("Industry (2024) p50=45, p75=55, p90=65");
     expect(visible).toContain("| Very slow          | 1      | 2     |");
     expect(visible).toContain("| Very fast          | 5      | 4     |");
@@ -1609,7 +1658,7 @@ describe("snapshots command", () => {
     ["driverScores", driverScoresResponse],
     ["dxiScores", dxiScoresResponse],
     ["impactScores", impactScoresResponse],
-    ["workflowScores", workflowScoresResponse],
+    ["workflowScores", workflowScoresWithResultsResponse],
   ] as const;
 
   it.each(scoreCommands)(

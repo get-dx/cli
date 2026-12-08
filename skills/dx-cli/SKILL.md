@@ -118,11 +118,13 @@ Use `dx snapshots snapshotTeams list --id <snapshot_id>` to list the teams captu
 
 Six commands return filtered scores for one snapshot. Each takes `--id <snapshot_id>` plus comma-separated `--team-ids`, `--snapshot-team-ids`, `--group-ids`, `--branch-ids`, and `--attribute-ids` filters, and returns `{ filters, results }`.
 
-- `dx snapshots driverScores list` — driver scores with benchmarks and a response-count distribution (3-point or 5-point scale).
+- `dx snapshots driverScores list` — driver scores with benchmarks, a response-count distribution (3-point or 5-point scale), and each driver's `related_workflows`.
 - `dx snapshots csatScores list` — CSAT item scores (percent satisfied) with a response-count distribution. No benchmark.
 - `dx snapshots impactScores list` — impact scores with benchmarks, `scoring_method`, `lower_is_better`, and a labeled distribution.
-- `dx snapshots workflowScores list` — workflow scores (e.g. build time, review wait time) in each workflow's `unit` with benchmarks and distributions.
+- `dx snapshots workflowScores list` — workflow scores (e.g. build time, review wait time) in each workflow's `unit` with benchmarks, distributions, and each workflow's `related_drivers`.
 - `dx snapshots dxiScores list` — one DXI score per driver scale with the contributing drivers and their benchmarks. `--branch-ids` must include the main branch.
 - `dx snapshots allocationPercentages list` — allocation question items with percentages, `total_respondents`, and `na_count`.
+
+`driver.related_workflows` and `workflow.related_drivers` are `{ id, name }` references to linked items this snapshot asked. Match each `id` only against the other command's results, since a driver and a workflow can share an ID string. API versions that predate these fields omit them.
 
 Results with `hidden: true` have too few responses to meet the account's minimum reporting threshold; their `score` and distribution are `null`. A visible result with a `null` score had respondents but no scored answers (for example, every CSAT answer was N/A). Find IDs for the filters with `dx snapshots list`, `dx snapshots snapshotTeams list --id <snapshot_id>`, `dx teams list`, `dx attributeGroups list`, and `dx snapshots settings branches list`. Use `--json` to return the raw API response unchanged.

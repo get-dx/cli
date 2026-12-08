@@ -448,6 +448,13 @@ type SnapshotScoreBenchmark = {
   year: number;
 };
 
+// A driver or workflow asked in the same snapshot. Driver and workflow IDs are
+// encoded per type, so resolve an ID only against its own type's results.
+type SnapshotRelatedItem = {
+  id: string;
+  name: string;
+};
+
 type SnapshotWorkflowScoreWorkflow = {
   id: string;
   name: string;
@@ -456,6 +463,8 @@ type SnapshotWorkflowScoreWorkflow = {
   unit: string;
   lower_is_better: boolean;
   benchmark: SnapshotScoreBenchmark | null;
+  // Absent from API versions that predate related items
+  related_drivers?: SnapshotRelatedItem[];
 };
 
 type SnapshotScoreDistribution = {
@@ -533,6 +542,8 @@ export type SnapshotCsatScoreResult = {
 
 type SnapshotDriverScoreDriver = SnapshotScoreItem & {
   benchmark: SnapshotScoreBenchmark | null;
+  // Absent from API versions that predate related items
+  related_workflows?: SnapshotRelatedItem[];
 };
 
 export type SnapshotDriverScoreResult = {
@@ -543,7 +554,8 @@ export type SnapshotDriverScoreResult = {
   hidden: boolean;
 };
 
-type SnapshotImpactScoreImpact = SnapshotDriverScoreDriver & {
+type SnapshotImpactScoreImpact = SnapshotScoreItem & {
+  benchmark: SnapshotScoreBenchmark | null;
   options: SnapshotWorkflowScoreOption[];
   scoring_method: string | null;
   lower_is_better: boolean;
@@ -982,7 +994,7 @@ function renderSnapshotInfo(
   renderRichText(blocks);
 }
 
-const SCORE_DETAILS_TERM_WIDTH = 17;
+const SCORE_DETAILS_TERM_WIDTH = 19;
 
 // Shared layout for the score commands: title, active filters, count, then
 // one section per result. No web link: its filter params would not match
@@ -1105,6 +1117,10 @@ const DRIVER_SCORES_COMMAND: SnapshotScoresCommandConfig<SnapshotDriverScoreResu
       ui.dli("Votes", formatNumber(result.total_votes)),
       ui.dli("Target role", formatText(result.driver.target_role)),
       ui.dli("Benchmark", formatBenchmark(result.driver.benchmark)),
+      ...relatedItemsDetail(
+        "Related workflows",
+        result.driver.related_workflows,
+      ),
     ],
     table: {
       heading: "Distribution",
@@ -1178,6 +1194,7 @@ const WORKFLOW_SCORES_COMMAND: SnapshotScoresCommandConfig<SnapshotWorkflowScore
       ui.dli("Unit", formatText(result.workflow.unit)),
       ui.dli("Lower is better", yesNo(result.workflow.lower_is_better)),
       ui.dli("Benchmark", formatBenchmark(result.workflow.benchmark)),
+      ...relatedItemsDetail("Related drivers", result.workflow.related_drivers),
     ],
     table: {
       heading: "Distribution",
@@ -1465,6 +1482,24 @@ function formatBenchmark(benchmark: SnapshotScoreBenchmark | null): string {
   return benchmark
     ? `${benchmark.name} (${benchmark.year}) p50=${benchmark.p_50}, p75=${benchmark.p_75}, p90=${benchmark.p_90}`
     : ui.dim("(None)");
+}
+
+function relatedItemsDetail(
+  term: string,
+  items: SnapshotRelatedItem[] | undefined,
+): ReturnType<typeof ui.dli>[] {
+  if (!items) {
+    return [];
+  }
+
+  return [
+    ui.dli(
+      term,
+      items.length > 0
+        ? items.map((item) => item.name).join(", ")
+        : ui.dim("(None)"),
+    ),
+  ];
 }
 
 function formatBenchmarkTable(teamScore: SnapshotTeamScore): string {

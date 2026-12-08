@@ -8,12 +8,12 @@ Use the `dx` CLI snapshot endpoints to turn one snapshot into a concise insight 
 - **Snapshot team**: A team record frozen at the time of the snapshot. The Snapshot Team `id` is only valid within that snapshot and feeds score endpoint `snapshot_team_ids` filters. `snapshot_team.is_parent` identifies parent-rollup rows; `snapshot_team.team_id` links back to the stable DX team.
 - **Snapshot item**: A scored question or metric included in the snapshot. `snapshot.snapshot_items` groups item metadata into `factors`, `csat`, and `kpis`.
 - **Developer Experience Index (DXI)**: The overall developer-experience score, calculated from driver scores out of 100. Treat it as a baseline for quarterly progress and as an impact/ROI framing device. Fetch with `dx snapshots dxiScores list`.
-- **Driver / factor**: A developer-experience driver. Product-facing docs and reports call these drivers; the API uses `factor` as the `item_type` and stores metadata in `snapshot_items.factors`. Fetch filtered driver scores with `dx snapshots driverScores list`.
+- **Driver / factor**: A developer-experience driver. Product-facing docs and reports call these drivers; the API uses `factor` as the `item_type` and stores metadata in `snapshot_items.factors`. Fetch filtered driver scores with `dx snapshots driverScores list`. Each driver's `related_workflows` lists the workflows that quantify it.
 - **CSAT**: A satisfaction item, commonly for internal tools or services. CSAT score rows use `item_type: "csat"`, filtered CSAT scores come from `dx snapshots csatScores list`, and CSAT comments come from `dx snapshots csatComments list`.
 - **Impact**: An outcome question such as speed, quality, or time loss. Fetch with `dx snapshots impactScores list`; `lower_is_better` tells you which direction is good.
 - **Allocation**: How respondents split their time across work categories such as new features and KTLO. Fetch with `dx snapshots allocationPercentages list`.
 - **KPI**: A key performance indicator included in the snapshot results. KPI score rows use `item_type: "kpi"` and metadata comes from `snapshot_items.kpis`.
-- **Workflow**: A snapshot workflow question measuring a specific activity or friction point, such as build time, review wait time, interruption frequency, meeting load, rework, or time saved with AI. Fetch with `dx snapshots workflowScores list`.
+- **Workflow**: A snapshot workflow question measuring a specific activity or friction point, such as build time, review wait time, interruption frequency, meeting load, rework, or time saved with AI. Fetch with `dx snapshots workflowScores list`. Each workflow's `related_drivers` lists the drivers it quantifies.
 - **Workflow score**: The cohort's result for one workflow in the workflow's `unit` (e.g. hours, times per day). Compare `score` against `workflow.benchmark` percentiles using `workflow.lower_is_better`.
 - **Team score**: One `snapshot.team_scores[]` row for a single snapshot team and snapshot item. Join `item_id` to `snapshot_items` to label the row.
 - **Response count / contributor count**: Use these fields to judge signal strength and privacy sensitivity. Treat low-count rows cautiously.
@@ -34,7 +34,7 @@ Adapt the analysis to the user's role. If the role is unclear, produce a balance
 - Lead with the strongest 2-4 signals: DXI baseline and movement, biggest strengths to preserve, biggest risks to investigate, and meaningful changes since the prior snapshot.
 - Use driver votes/comments to identify top friction points. Mention heatmap-style patterns when a driver appears organization-wide versus team-specific.
 - Convert drivers, CSAT, KPIs, and comments into concrete discussion prompts for the next team conversation. Prefer "ask the team about..." over unsupported root-cause claims.
-- Use workflow scores to quantify the friction behind low drivers (e.g. a low "Deep work" driver alongside a high interruption-frequency workflow). Lead with workflows where the team is worse than the `p_50` benchmark or where the distribution is heavily skewed toward the worst options.
+- Use workflow scores to quantify the friction behind low drivers (e.g. a low "Deep work" driver alongside a high interruption-frequency workflow). Start from the driver's `related_workflows`. Lead with workflows where the team is worse than the `p_50` benchmark or where the distribution is heavily skewed toward the worst options.
 - Filter workflow scores with `--snapshot-team-ids` for the manager's team. Treat `hidden` or low `total_respondents` workflows as inconclusive and do not compare them to the org.
 - Turn workflow results into concrete asks: "the team reports X hours per week in meetings versus a p50 of Y; ask what could be cut".
 - Recommend up to three initiatives, each tied to a driver, CSAT item, or KPI, with an owner, next step, expected behavior change, and metric to revisit next Snapshot.
@@ -110,6 +110,8 @@ Adapt the analysis to the user's role. If the role is unclear, produce a balance
 
    Skip results with `hidden: true`; their `score` is `null` because too few people responded. Compare `score` against `workflow.benchmark` using `workflow.lower_is_better`, and read `distribution[]` for how responses spread across the workflow's options. Each workflow has its own `unit`, so never sum or average scores across workflows. The `filters` object in the response echoes the names of the applied filters.
 
+   `workflow.related_drivers` and `driver.related_workflows` are `{ id, name }` references. Match each `id` against the other command's `results` for the same snapshot, never against its own type, because a driver and a workflow can share an ID string. The lists depend on the snapshot, not the filters, so a related item can be missing from a filtered response. API versions that predate these fields omit them.
+
    The same filters work with the other score commands when you need a filtered view instead of the per-team rows from `dx snapshots info`:
 
    ```bash
@@ -155,7 +157,7 @@ Adapt the analysis to the user's role. If the role is unclear, produce a balance
     - CSAT and KPI items that indicate tool satisfaction, workflow impact, speed, quality, adoption, or time loss.
     - Workflows where `score` is on the wrong side of `benchmark.p_50` (respecting `lower_is_better`), ordered by distance from the benchmark.
     - Workflows whose `distribution[]` is concentrated in the worst options, even when the score looks acceptable.
-    - Pairings between a low driver and the workflow that quantifies it (e.g. deep work and interruptions, release process and build or deploy time, code review and review wait time).
+    - Pairings between a low driver and the workflows that quantify it (e.g. deep work and interruptions, release process and build or deploy time, code review and review wait time). Use `related_workflows` and `related_drivers` for the pairings when present instead of guessing from names.
     - Hidden workflows, or workflows with low `total_respondents` relative to `total_cohort`, treated cautiously.
     - Repeated themes in driver comments and CSAT comments.
     - Differences between quantitative scores and qualitative comments.
