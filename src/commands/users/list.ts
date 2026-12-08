@@ -15,7 +15,7 @@ import * as ui from "../../ui.js";
 type User = {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   sso_email: string | null;
   additional_emails: string[];
   github_username: string | null;
@@ -125,7 +125,7 @@ function renderUsers(response: ListUsersResponse): void {
     blocks.push(
       ui.dl(
         [
-          ui.dli("Email", user.email),
+          ui.dli("Email", formatText(user.email)),
           ui.dli("SSO email", formatText(user.sso_email)),
           ui.dli("Additional emails", formatList(user.additional_emails)),
           ui.dli("GitHub username", formatText(user.github_username)),
@@ -139,8 +139,10 @@ function renderUsers(response: ListUsersResponse): void {
             "Exclude from snapshots",
             user.exclude_from_snapshots.toString(),
           ),
-          ui.dli("Created", user.created_at),
-          ...(user.deleted_at ? [ui.dli("Deleted", user.deleted_at)] : []),
+          ui.dli("Created", ui.timestampSummary(user.created_at)),
+          ...(user.deleted_at
+            ? [ui.dli("Deleted", ui.timestampSummary(user.deleted_at))]
+            : []),
         ],
         { termWidth: 28 },
       ),

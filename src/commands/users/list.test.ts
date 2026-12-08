@@ -103,6 +103,29 @@ describe("users list", () => {
     expect(out).not.toContain("Deleted");
   });
 
+  it("shows a user without an email and a deleted user's timestamps", async () => {
+    process.env.DX_API_BASE_URL = "https://api.example.com";
+    getToken.mockReturnValue("token-123");
+    stubFetch({
+      ...listResponse,
+      users: [
+        {
+          ...listResponse.users[0],
+          email: null,
+          deleted_at: "2026-05-06T07:08:09.000Z",
+        },
+      ],
+    });
+
+    const { run } = await import("../../cli.js");
+    await run(["node", "dx", "users", "list"]);
+
+    const out = stdoutWrites.join("");
+    expect(out).toMatch(/Email:\s+\(None\)/);
+    expect(out).toMatch(/Created:\s+.+ ago \(2026-03-04T05:06:07.000Z\)/);
+    expect(out).toMatch(/Deleted:\s+.+ ago \(2026-05-06T07:08:09.000Z\)/);
+  });
+
   it("sends all_users=true with --all-users", async () => {
     process.env.DX_API_BASE_URL = "https://api.example.com";
     getToken.mockReturnValue("token-123");
