@@ -96,6 +96,16 @@ Every table page is also available as Markdown at `https://docs.getdx.com/schema
 
 **Variable** — A named, `$`-prefixed placeholder (e.g. `$team_ids`) that a report's tile SQL can reference for interactive filtering. **Built-in variables** (`$service_ids`, `$team_ids`, `$tag_ids`, `$user_ids`, `$repo_ids`, `$start_date`, `$end_date`) are provided out of the box and just need to be toggled on. **Custom variables** are account-defined dropdown filters backed by a SQL query that returns `value` and `label` columns. Custom variables for an account can be managed through `dx studio variables` — enabling/disabling built-in and available custom variables on a report may be done via `dx studio reports create`/`update` allowing any tile's SQL to reference them.
 
+## Bulk Catalog Entity Writes
+
+Avoid one-command-at-a-time loops in chat for `dx catalog entities create`, `update`, `upsert`, and `delete` when the user requests changes across multiple entities.
+
+- For small requests (for example, one or two entities), direct CLI calls are fine.
+- For larger requests (typically 5+ entities), create and run a script that reads structured input and performs the loop outside the chat context.
+- Prefer `dx catalog entities upsert` for idempotent bulk syncs when appropriate.
+- For bulk deletes, confirm intent before execution.
+- Always return a concise execution summary: total requested, succeeded, failed, and failed identifiers with error messages.
+
 ## Reference Docs
 
 - [Catalog management](./references/catalog-management.md) — Entities and entity types: listing, inspecting, creating, updating, and deleting.
