@@ -155,7 +155,7 @@ Adapt the analysis to the user's role. If the role is unclear, produce a balance
     - CSAT and KPI items that indicate tool satisfaction, workflow impact, speed, quality, adoption, or time loss.
     - Workflows where `score` is on the wrong side of `benchmark.p_50` (respecting `lower_is_better`), ordered by distance from the benchmark.
     - Workflows whose `distribution[]` is concentrated in the worst options, even when the score looks acceptable.
-    - Pairings between a low driver and the workflow that quantifies it (e.g. deep work and interruptions, release process and build or deploy time, code review and review wait time).
+    - Pairings between a low driver and the workflows that quantify it (e.g. deep work and interruptions, release process and build or deploy time, code review and review wait time). Use `related_workflows` and `related_drivers` for the pairings when present.
     - Hidden workflows, or workflows with low `total_respondents` relative to `total_cohort`, treated cautiously.
     - Repeated themes in driver comments and CSAT comments.
     - Differences between quantitative scores and qualitative comments.

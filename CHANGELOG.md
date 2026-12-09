@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `dx users list`: List DX users with their profile fields, attributes, and roles. Pass `--all-users` to return every user in the account.
 
+### Updated
+
+- `dx snapshots driverScores/workflowScores list`: Show each driver's related workflows and each workflow's related drivers.
+- the dx-cli skill snapshot guidance to pair drivers with workflows using `related_workflows` and `related_drivers`.
+
 ## 0.15.0 - 2026-12-04
 
 ### Added
