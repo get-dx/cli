@@ -10,7 +10,8 @@ const COLOR_HALFWAY: Color = [95, 89, 237]; // Indigo
 const COLOR_END: Color = [255, 255, 255];
 const COLOR_BACKGROUND: Color = [0, 0, 0];
 
-const SEQUENCE_CLEAR_SCREEN = "\x1b[2J\x1b[3J\x1b[H";
+// Erase only the visible screen. Avoid "\x1b[3J", which also erases scrollback.
+const SEQUENCE_CLEAR_SCREEN = "\x1b[2J\x1b[H";
 const SEQUENCE_CURSOR_HOME = "\x1b[H";
 
 export async function renderWelcomeAnimation() {
@@ -25,7 +26,10 @@ export async function renderWelcomeAnimation() {
 
   const canvasColumns = process.stdout.columns;
 
-  process.stderr.write(SEQUENCE_CLEAR_SCREEN);
+  // Scroll the visible screen into scrollback before clearing it.
+  process.stderr.write(
+    "\n".repeat(process.stderr.rows ?? 0) + SEQUENCE_CLEAR_SCREEN,
+  );
 
   await sleep(100);
 
