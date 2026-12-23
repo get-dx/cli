@@ -290,6 +290,26 @@ describe("users create", () => {
       );
     });
 
+    it("shows the API's message when the error is a code", async () => {
+      stubFetch(
+        {
+          ok: false,
+          error: "query_timeout",
+          message:
+            "This account's users are being changed by a users import or other requests. Try again shortly.",
+        },
+        503,
+      );
+      vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+
+      await runCreate("--name", "Ada Lovelace");
+
+      expect(stderrWrites.join("")).toContain(
+        "This account's users are being changed by a users import or other requests. Try again shortly.",
+      );
+      expect(stderrWrites.join("")).not.toContain("query_timeout");
+    });
+
     it("keeps the API error unchanged with --json", async () => {
       stubFetch({ ok: false, error: "User already exists" }, 409);
       vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
