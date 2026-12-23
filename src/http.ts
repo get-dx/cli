@@ -131,9 +131,18 @@ function readableError(
     return error;
   }
 
-  const code = (error.body as { error?: unknown } | null | undefined)?.error;
-  return typeof code === "string" && Object.hasOwn(messages, code)
-    ? new CliError(messages[code], error.exitCode)
+  const body = error.body as
+    | { error?: unknown; message?: unknown }
+    | null
+    | undefined;
+  const code = body?.error;
+  if (typeof code === "string" && Object.hasOwn(messages, code)) {
+    return new CliError(messages[code], error.exitCode);
+  }
+
+  // The API says why in `message` when `error` is a code, such as query_timeout on users.create.
+  return typeof body?.message === "string"
+    ? new CliError(body.message, error.exitCode)
     : error;
 }
 

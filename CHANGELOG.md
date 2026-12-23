@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `dx users create`: Add a user who isn't in DX yet, with their properties and custom attributes. On Microsoft Teams accounts where DX installs the DX app, the user is pending until Teams confirms the install.
 - `dx users list`: List DX users with their profile fields, attributes, and roles. Pass `--all-users` to return every user in the account.
 
 ### Updated

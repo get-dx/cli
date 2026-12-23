@@ -265,19 +265,23 @@ function parseDate(value: string, flag: string): string | null {
     return null;
   }
 
-  // JS rolls 2024-02-30 over to March 1, so compare the round trip.
-  const date = new Date(`${value}T00:00:00Z`);
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-    Number.isNaN(date.getTime()) ||
-    !date.toISOString().startsWith(value)
-  ) {
+  if (!isCalendarDate(value)) {
     throw new CliError(
       `${flag} must be a date formatted as YYYY-MM-DD, or null`,
       EXIT_CODES.ARGUMENT_ERROR,
     );
   }
   return value;
+}
+
+export function isCalendarDate(value: string): boolean {
+  // JS rolls 2024-02-30 over to March 1, so compare the round trip.
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().startsWith(value)
+  );
 }
 
 function parseEmails(value: string, flag: string): string[] | null {
@@ -295,7 +299,7 @@ function parseEmails(value: string, flag: string): string[] | null {
   return emails;
 }
 
-function parseBoolean(
+export function parseBoolean(
   value: string,
   flag: string,
   allowNull: boolean,
